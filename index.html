@@ -1,0 +1,408 @@
+<!-- ... existing code ... -->
+        .hud-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .date-badge {
+            color: #ffe066;
+            background: rgba(255, 107, 158, 0.2);
+            border: 2px solid #ffe066;
+            border-radius: 8px;
+            padding: 4px 8px;
+            font-size: 10px;
+            text-shadow: 1px 1px 0 #2d112b;
+        }
+
+        .heart-badge {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            color: #ffb37a;
+            text-shadow: 2px 2px 0 #2d112b;
+        }
+<!-- ... existing code ... -->
+    <!-- Üst Bilgi Çubuğu -->
+    <div class="hud-bar">
+        <div class="hud-left">
+            <div class="heart-badge">
+                <span style="font-size: 16px;">💩</span>
+                <span id="heartCounter">0 / 10</span>
+            </div>
+            <div style="color: #ffe066; text-shadow: 2px 2px 0 #2d112b;">
+                🌸 <span id="flowerCounter">0</span>
+            </div>
+            <div class="date-badge">📅 08/07/2025</div>
+        </div>
+        <div class="hud-right">
+            <button id="editBtnHud" class="pixel-btn secondary small">✏️ Düzenle</button>
+            <button id="soundToggleBtn" class="pixel-btn small">🔊 Ses</button>
+        </div>
+    </div>
+
+    <!-- Oyun Ekranı (Canvas) -->
+    <div class="canvas-container">
+        <canvas id="gameCanvas"></canvas>
+        <div id="toastMsg" class="toast">Önce tüm kakaları topla!</div>
+
+        <!-- Başlangıç Ekranı -->
+        <div id="startOverlay" class="overlay">
+            <div class="title-text">💩 SEVGİLİYE YOLCULUK ❤️</div>
+            <div class="subtitle-text">
+                📅 <strong>08/07/2025</strong><br>
+                <strong style="color:#ff85b3;">Hilal</strong>, tüm <strong>10 tatlı kakayı</strong> topla ve yolun sonundaki<br>
+                <span id="startPartnerName" style="color:#ffd166;">Miraç</span>'a kavuş! ✨
+            </div>
+            <div class="btn-group">
+                <button id="startBtn" class="pixel-btn">▶ OYUNA BAŞLA</button>
+                <button id="editBtnStart" class="pixel-btn secondary">✏️ İsmi / Mesajı Düzenle</button>
+            </div>
+        </div>
+
+        <!-- Bitiş / Aşk Mektubu Ekranı -->
+        <div id="winOverlay" class="overlay hidden">
+            <div class="pixel-card">
+                <div class="letter-header">
+                    <span>💌</span>
+                    <span id="letterTitle">Hilal'e • 08/07/2025</span>
+                    <span>💌</span>
+                </div>
+                <div id="letterMessage" class="letter-body">Seni çok seviyorum bitanem iyiki benimsinn ve bok kafalisin sana herseyimle aşığım sen benim herşeyimsin ve sonsunza kadar herşeyim olmaya devam ediceksinn</div>
+                <div style="text-align: right; color: #ffd166; font-size: 12px; margin-top: -8px; margin-bottom: 14px; font-weight: bold;">— <span id="letterSender">Miraç</span></div>
+                <div class="btn-group">
+                    <button id="replayBtn" class="pixel-btn">↺ Tekrar Oyna</button>
+                    <button id="editBtnWin" class="pixel-btn secondary">✏️ Mesajı Düzenle</button>
+                </div>
+            </div>
+        </div>
+<!-- ... existing code ... -->
+// --- KİŞİSELLEŞTİRME AYARLARI ---
+const defaultConfig = {
+    girlName: 'Hilal',
+    partnerName: 'Miraç',
+    message: 'Seni çok seviyorum bitanem iyiki benimsinn ve bok kafalisin sana herseyimle aşığım sen benim herşeyimsin ve sonsunza kadar herşeyim olmaya devam ediceksinn'
+};
+
+let gameConfig = loadConfig();
+
+function loadConfig() {
+    try {
+        const saved = localStorage.getItem('sevgili_oyun_config_v3');
+        if (saved) return JSON.parse(saved);
+    } catch (e) {}
+    return { ...defaultConfig };
+}
+
+function saveConfig() {
+    try {
+        localStorage.setItem('sevgili_oyun_config_v3', JSON.stringify(gameConfig));
+    } catch (e) {}
+    updateTextElements();
+}
+
+function updateTextElements() {
+    document.getElementById('startPartnerName').textContent = gameConfig.partnerName;
+    document.getElementById('letterTitle').textContent = `${gameConfig.girlName || 'Hilal'}'e • 08/07/2025`;
+    document.getElementById('letterMessage').textContent = gameConfig.message;
+    const senderEl = document.getElementById('letterSender');
+    if (senderEl) senderEl.textContent = gameConfig.partnerName;
+}
+    return { ...defaultConfig };
+}
+
+function saveConfig() {
+    try {
+        localStorage.setItem('sevgili_oyun_config_v2', JSON.stringify(gameConfig));
+    } catch (e) {}
+    updateTextElements();
+}
+
+function updateTextElements() {
+    document.getElementById('startPartnerName').textContent = gameConfig.partnerName;
+    document.getElementById('letterTitle').textContent = `${gameConfig.partnerName}'e • 08/07/2025`;
+    document.getElementById('letterMessage').textContent = gameConfig.message;
+}
+<!-- ... existing code ... -->
+function sfxHeart() {
+    // Tatlı ve komik kaka toplama sesi (bloop-pop!)
+    playTone(320, 0.08, 'sine', 0.1, 680);
+    setTimeout(() => playTone(520, 0.09, 'triangle', 0.08, 820), 60);
+}
+<!-- ... existing code ... -->
+// Toplanacak 10 Tatlı Kaka
+let hearts = [];
+// Bonus Çiçekler
+let flowers = [];
+// Parçacıklar (Konfeti / Kalp Yağmuru / Işıltılar)
+let particles = [];
+// Arka Plandaki Küçük Piksel Tilki
+const fox = {
+    x: 240,
+    y: 344,
+    dir: 1,
+    speed: 0.75,
+    minX: 120,
+    maxX: 430,
+    walkPhase: 0
+};
+// Gökyüzünde Kayan Romantik Yazılar
+const marqueeTexts = [
+    '✨ 08/07/2025 • Hilal & Miraç ✨',
+    '❤️ Seni çok seviyorum Hilal ❤️',
+    '🦊 Tilki bile size hayran! 🦊',
+    '💩 08/07/2025 - İyi ki varsın bitanem! 💩'
+];
+let marqueeX = VIEW_W + 40;
+let marqueeIndex = 0;
+// Yıldızlar ve Bulutlar
+<!-- ... existing code ... -->
+    hearts.forEach(h => {
+        if (!h.collected) {
+            const dx = (player.x + player.w / 2) - h.x;
+            const dy = (player.y + player.h / 2) - h.y;
+            if (Math.hypot(dx, dy) < 28) {
+                h.collected = true;
+                collectedHearts++;
+                sfxHeart();
+                spawnSparkles(h.x, h.y, '#c88a55', 12);
+                updateHud();
+                if (collectedHearts === hearts.length) {
+                    showToast(`Harika! Şimdi ${gameConfig.partnerName}'e koş! 💖`);
+                }
+            }
+        }
+    });
+<!-- ... existing code ... -->
+    // Sevgiliye kavuşma kontrolü
+    const pDist = Math.hypot((player.x + 16) - (partner.x + 16), (player.y + 18) - (partner.y + 18));
+    if (pDist < 42) {
+        if (collectedHearts >= hearts.length) {
+            winGame();
+        } else {
+            const rem = hearts.length - collectedHearts;
+            showToast(`Hilal, ${rem} kaka daha toplamayı unutma! 💩`);
+        }
+    }
+}
+
+// Arka plandaki küçük tilkiyi hareket ettir
+fox.x += fox.speed * fox.dir;
+fox.walkPhase += 0.14;
+if (fox.x > fox.maxX) fox.dir = -1;
+if (fox.x < fox.minX) fox.dir = 1;
+
+// Kayan yazıları güncelle
+marqueeX -= 1.35;
+if (marqueeX < -420) {
+    marqueeX = VIEW_W + 60;
+    marqueeIndex = (marqueeIndex + 1) % marqueeTexts.length;
+}
+<!-- ... existing code ... -->
+function drawPixelPoop(cx, cy, size, glow = false) {
+    const px = size / 8;
+    const x = Math.round(cx - size / 2);
+    const y = Math.round(cy - size / 2);
+
+    if (glow) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(255, 224, 130, 0.28)';
+        ctx.beginPath();
+        ctx.arc(cx, cy, size * 0.85, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    // Kıvrımlı tatlı piksel kaka katmanları
+    ctx.fillStyle = '#6f3e1d';
+    ctx.fillRect(x + 3 * px, y + 0.5 * px, 2 * px, 1.5 * px);
+    ctx.fillRect(x + 2 * px, y + 2 * px, 4 * px, 1.5 * px);
+    ctx.fillStyle = '#8b4e24';
+    ctx.fillRect(x + 1 * px, y + 3.5 * px, 6 * px, 2 * px);
+    ctx.fillStyle = '#6f3e1d';
+    ctx.fillRect(x + 0.5 * px, y + 5.5 * px, 7 * px, 2 * px);
+
+    // Parlama çizgisi
+    ctx.fillStyle = '#b57343';
+    ctx.fillRect(x + 2 * px, y + 4 * px, 1.2 * px, 0.8 * px);
+
+    // Sevimli gözler
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x + 2.2 * px, y + 4.3 * px, 1.3 * px, 1.3 * px);
+    ctx.fillRect(x + 4.6 * px, y + 4.3 * px, 1.3 * px, 1.3 * px);
+    ctx.fillStyle = '#1f102e';
+    ctx.fillRect(x + 2.6 * px, y + 4.7 * px, 0.7 * px, 0.7 * px);
+    ctx.fillRect(x + 5.0 * px, y + 4.7 * px, 0.7 * px, 0.7 * px);
+
+    // Tatlı gülümseme
+    ctx.fillStyle = '#ff9ec4';
+    ctx.fillRect(x + 3.5 * px, y + 6.1 * px, 1.2 * px, 0.6 * px);
+}
+
+function drawPixelFox(x, y, dir, walkPhase) {
+    const px = 3;
+    const fx = Math.round(x - cameraX * 0.6);
+    if (fx < -60 || fx > VIEW_W + 60) return;
+
+    ctx.save();
+    if (dir === -1) {
+        ctx.translate(fx + 36, y);
+        ctx.scale(-1, 1);
+    } else {
+        ctx.translate(fx, y);
+    }
+
+    const step = Math.sin(walkPhase) * 2;
+    const tailWag = Math.sin(walkPhase * 1.6) * 2.5;
+
+    // Kuyruk (turuncu + beyaz uçlu)
+    ctx.fillStyle = '#f26d21';
+    ctx.fillRect(-3 * px, 3 * px + tailWag * 0.5, 4 * px, 3 * px);
+    ctx.fillStyle = '#fff5f8';
+    ctx.fillRect(-4 * px, 2 * px + tailWag, 2 * px, 2 * px);
+
+    // Gövde
+    ctx.fillStyle = '#f26d21';
+    ctx.fillRect(1 * px, 4 * px, 6 * px, 4 * px);
+    // Beyaz göğüs
+    ctx.fillStyle = '#fff5f8';
+    ctx.fillRect(5 * px, 5 * px, 2 * px, 3 * px);
+
+    // Kafa ve sivri kulaklar
+    ctx.fillStyle = '#f26d21';
+    ctx.fillRect(5 * px, 1 * px, 5 * px, 4 * px);
+    ctx.fillRect(5 * px, -1 * px, 2 * px, 2 * px);
+    ctx.fillRect(8 * px, -1 * px, 2 * px, 2 * px);
+    // Beyaz yanak ve burun
+    ctx.fillStyle = '#fff5f8';
+    ctx.fillRect(8 * px, 3 * px, 3 * px, 2 * px);
+    ctx.fillStyle = '#221122';
+    ctx.fillRect(10 * px, 3 * px, 1 * px, 1 * px);
+    ctx.fillRect(7.5 * px, 2 * px, 1 * px, 1 * px);
+
+    // Bacaklar
+    ctx.fillStyle = '#5c2614';
+    ctx.fillRect(1.5 * px, 8 * px + (step > 0 ? -1 : 0), 1.5 * px, 2 * px);
+    ctx.fillRect(5.5 * px, 8 * px + (step < 0 ? -1 : 0), 1.5 * px, 2 * px);
+
+    ctx.restore();
+}
+
+function drawCharacter(x, y, facing, isPartner, walkFrame) {
+    const px = 4; // 8x9 piksel ölçeği
+    const cx = Math.round(x);
+    const cy = Math.round(y);
+
+    ctx.save();
+    if (facing === -1) {
+        ctx.translate(cx + 32, cy);
+        ctx.scale(-1, 1);
+    } else {
+        ctx.translate(cx, cy);
+    }
+
+    // Zıplama/Yürüme hafif sekmesi
+    const bounce = walkFrame > 0 ? Math.abs(Math.sin(walkFrame)) * -3 : 0;
+    ctx.translate(0, Math.round(bounce));
+
+    if (!isPartner) {
+        // OYUNCU: Kırmızı saçlı sevimli kız karakter
+        ctx.fillStyle = '#d62828'; // Parlak kırmızı saç
+        ctx.fillRect(1 * px, 0 * px, 6 * px, 2.5 * px);
+        ctx.fillRect(0 * px, 1 * px, 2 * px, 5.5 * px); // Uzun arka saç
+        ctx.fillRect(6 * px, 1 * px, 1.5 * px, 3 * px); // Yan tutam
+        // Saçta tatlı sarı toka
+        ctx.fillStyle = '#ffe066';
+        ctx.fillRect(1.5 * px, 0.5 * px, 1.5 * px, 1 * px);
+    } else {
+        // SEVGİLİ (Yolun sonundaki karakter)
+        ctx.fillStyle = '#3a224d';
+        ctx.fillRect(1 * px, 0 * px, 6 * px, 3 * px);
+        ctx.fillRect(0 * px, 1 * px, 1 * px, 3 * px);
+    }
+
+    // Yüz
+    ctx.fillStyle = '#ffdbac';
+    ctx.fillRect(1.5 * px, 2 * px, 5.5 * px, 3 * px);
+
+    // Gözler
+    ctx.fillStyle = '#221122';
+    ctx.fillRect(5 * px, 3 * px, 1 * px, 1 * px);
+    ctx.fillRect(2.5 * px, 3 * px, 1 * px, 1 * px);
+
+    // Allık
+    ctx.fillStyle = '#ff85b3';
+    ctx.fillRect(5 * px, 4 * px, 1 * px, 0.8 * px);
+    ctx.fillRect(2.5 * px, 4 * px, 1 * px, 0.8 * px);
+
+    // Kıyafet
+    ctx.fillStyle = !isPartner ? '#ff6b9e' : '#5ca8ff';
+    ctx.fillRect(1.5 * px, 5 * px, 5.5 * px, 3 * px);
+
+    // Kalp deseni (tişört)
+    ctx.fillStyle = '#fff0f5';
+    ctx.fillRect(3.8 * px, 6 * px, 1 * px, 1 * px);
+
+    // Bacaklar
+    const legOffset = walkFrame > 0 ? Math.sin(walkFrame * 1.5) * 3 : 0;
+    ctx.fillStyle = !isPartner ? '#c9184a' : '#2d4b8c';
+    ctx.fillRect(1.8 * px, 8 * px, 2 * px, 1.5 * px + (legOffset > 0 ? -1 : 0));
+    ctx.fillRect(4.5 * px, 8 * px, 2 * px, 1.5 * px + (legOffset < 0 ? -1 : 0));
+
+    ctx.restore();
+}
+<!-- ... existing code ... -->
+    // Bulutlar
+    clouds.forEach(c => {
+        const cx = ((c.x + time * c.speed * 40 - cameraX * 0.15) % (VIEW_W + 220) + (VIEW_W + 220)) % (VIEW_W + 220) - 100;
+        ctx.fillStyle = 'rgba(255, 225, 238, 0.55)';
+        const w = 64 * c.s;
+        const h = 18 * c.s;
+        ctx.fillRect(cx, c.y, w, h);
+        ctx.fillRect(cx + 12 * c.s, c.y - 10 * c.s, w - 24 * c.s, 12 * c.s);
+    });
+
+    // Gökyüzünde kayan nostaljik yazı ve 08/07/2025 tarihi
+    ctx.save();
+    ctx.fillStyle = 'rgba(31, 16, 46, 0.45)';
+    ctx.fillRect(0, 14, VIEW_W, 24);
+    ctx.fillStyle = '#ffe066';
+    ctx.font = '11px "Press Start 2P"';
+    ctx.textAlign = 'left';
+    ctx.fillText(marqueeTexts[marqueeIndex], Math.round(marqueeX), 31);
+    ctx.restore();
+
+    // Sabit tarih rozeti (arka plan gökyüzü köşesi)
+    ctx.save();
+    ctx.fillStyle = 'rgba(255, 245, 248, 0.85)';
+    ctx.font = '10px "Press Start 2P"';
+    ctx.textAlign = 'right';
+    ctx.fillText('08/07/2025 ❤️', VIEW_W - 16, 56);
+    ctx.restore();
+}
+<!-- ... existing code ... -->
+    drawBackground();
+    drawPixelFox(fox.x, fox.y, fox.dir, fox.walkPhase);
+    drawPlatforms();
+
+    // Çiçekler
+    flowers.forEach(f => {
+        if (f.collected) return;
+        const fx = Math.round(f.x - cameraX);
+        const bob = Math.sin(time * 3 + f.x) * 2;
+        ctx.fillStyle = '#4fb880';
+        ctx.fillRect(fx - 2, f.y + 8, 4, 14);
+        ctx.fillStyle = '#ffe066';
+        ctx.fillRect(fx - 6, f.y + 2 + bob, 12, 12);
+        ctx.fillStyle = '#ff6b9e';
+        ctx.fillRect(fx - 3, f.y + 5 + bob, 6, 6);
+    });
+
+    // Toplanacak Tatlı Kakalar
+    hearts.forEach(h => {
+        if (h.collected) return;
+        const hx = Math.round(h.x - cameraX);
+        const hy = h.y + Math.sin(time * 4 + h.bob) * 5;
+        drawPixelPoop(hx, hy, 24, true);
+    });
+<!-- ... existing code ... -->
